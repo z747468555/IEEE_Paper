@@ -1,0 +1,178 @@
+# ECG信号质量评估配置文件
+# 基于论文：Automatic ECG signal quality assessment using CNN and derivative ECG signal
+
+# 数据配置
+data:
+  # 采样频率
+  target_sampling_rate: 360  # Hz
+  # ECG信号段长度
+  segment_duration: 5  # seconds
+  segment_samples: 1800  # 360 Hz * 5 s = 1800 samples
+  
+  # 训练/测试分割比例
+  train_ratio: 0.8
+  test_ratio: 0.2
+  
+  # 数据增强参数
+  augmentation:
+    noise_attenuation_factors: [0.3, 0.6, 0.9]  # 噪声衰减因子
+    clean_augmentation_factors: [0.001, 0.002, 0.003, 0.004]  # 干净信号增强因子
+    noise_types: ['ma', 'bw', 'em']  # muscle artifacts, baseline wander, electrode movement
+  
+  # 数据路径
+  paths:
+    raw_data: './data/raw/'
+    processed_data: './data/processed/'
+    noise_data: './data/noise/'
+
+# 预处理配置
+preprocessing:
+  # 滤波器参数
+  highpass_filter:
+    order: 2
+    cutoff: 0.8  # Hz
+    filter_type: 'cheby2'
+  
+  lowpass_filter:
+    order: 4
+    cutoff: 40  # Hz
+    filter_type: 'cheby2'
+  
+  # 归一化
+  normalization:
+    method: 'zero_mean'  # 零均值归一化到[-1, 1]
+
+# CNN模型配置
+model:
+  # 输入维度
+  input_shape: [1800, 1]  # [samples, channels]
+  
+  # 模型变体配置（论文中测试了60种配置）
+  variants:
+    # 卷积层数量
+    conv_layers_options: [2, 3, 4, 5]
+    # 全连接层数量
+    dense_layers_options: [3, 4, 5]
+    # 激活函数
+    activation_functions: ['relu', 'leaky_relu', 'elu']
+    # 卷积核大小
+    kernel_sizes: [[3, 1], [4, 1], [5, 1], [6, 1], [7, 1]]
+  
+  # 最优模型配置（基于论文结果）
+  optimal:
+    conv_layers: 4
+    dense_layers: 4
+    activation: 'elu'
+    kernel_size: [5, 1]
+    
+  # 网络结构参数
+  architecture:
+    # 每层的卷积核数量
+    conv_filters: [8, 16, 32, 64, 128]  # 对应1-5层
+    # 池化层参数
+    pooling:
+      size: [3, 1]
+      stride: 2
+    # Dropout比率
+    dropout_rate: 0.3
+    # 全连接层神经元数量
+    dense_neurons: [64, 32, 16, 8, 1]  # 最后一层是输出层
+  
+  # 输出
+  output:
+    num_classes: 1  # 二分类：0=clean, 1=noisy
+    activation: 'sigmoid'
+
+# 训练配置
+training:
+  # 超参数
+  batch_size: 10
+  learning_rate: 0.001
+  epochs: 100
+  
+  # 优化器
+  optimizer: 'adam'
+  
+  # 损失函数
+  loss: 'binary_crossentropy'
+  
+  # 评估指标
+  metrics: ['accuracy', 'precision', 'recall']
+  
+  # 早停
+  early_stopping:
+    enabled: true
+    patience: 15
+    monitor: 'val_loss'
+  
+  # 模型检查点
+  checkpoint:
+    enabled: true
+    save_best_only: true
+    monitor: 'val_accuracy'
+  
+  # 学习率调度
+  lr_scheduler:
+    enabled: true
+    factor: 0.5
+    patience: 10
+    min_lr: 0.00001
+
+# 评估配置
+evaluation:
+  # 评估指标
+  metrics:
+    - 'accuracy'
+    - 'sensitivity'  # SE, recall, TPR
+    - 'specificity'  # SP, TNR
+    - 'precision'
+    - 'f1_score'
+  
+  # 混淆矩阵
+  confusion_matrix: true
+  
+  # ROC曲线
+  roc_curve: true
+
+# 实验配置
+experiment:
+  # 实验名称
+  name: 'ecg_sqa_decg_cnn'
+  
+  # 随机种子
+  random_seed: 42
+  
+  # GPU配置
+  gpu:
+    enabled: true
+    memory_growth: true
+  
+  # 日志
+  logging:
+    level: 'INFO'
+    save_logs: true
+    log_dir: './results/logs/'
+  
+  # 结果保存
+  results:
+    save_dir: './results/'
+    save_predictions: true
+    save_metrics: true
+    save_plots: true
+
+# 推理配置（用于树莓派等设备）
+inference:
+  # 模型路径
+  model_path: './checkpoints/best_model.keras'
+  
+  # 批处理大小
+  batch_size: 1
+  
+  # 性能测试
+  performance_test:
+    enabled: true
+    num_iterations: 100
+    report_stats: true  # 报告均值和标准差
+
+
+
